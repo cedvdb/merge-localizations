@@ -1,3 +1,8 @@
+## 1.2.0
+
+- Optional `merge-per-language` setting: writes one file per language instead of
+  merging every file into the output file. Off by default.
+
 ## 1.1.5
 
 - Log file
