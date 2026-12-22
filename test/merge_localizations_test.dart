@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:merge_localizations/merge_localizations.dart';
@@ -15,6 +16,90 @@ void main() {
       File('./test/example/localizations/language_en.arb').readAsStringSync(),
       expectedContent,
     );
+  });
+
+  group('files', () {
+    late Directory root;
+
+    setUp(() => root = Directory.systemTemp.createTempSync('merge_arb'));
+    tearDown(() => root.deleteSync(recursive: true));
+
+    void add(String file, Map<String, Object> strings) {
+      File('${root.path}/$file')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode(strings));
+    }
+
+    void merge({
+      bool mergePerLanguage = true,
+      String outputFilename = 'language_en.arb',
+    }) =>
+        mergeLocalizations(
+          inputDirectories: ['${root.path}/lib'],
+          outputDirectory: '${root.path}/out',
+          outputFilename: outputFilename,
+          shouldAddContext: true,
+          mergePerLanguage: mergePerLanguage,
+        );
+
+    Map<String, dynamic> read(String name) =>
+        jsonDecode(File('${root.path}/out/$name').readAsStringSync());
+
+    List<String> written() => [
+          for (final file in Directory('${root.path}/out').listSync())
+            file.uri.pathSegments.last,
+        ]..sort();
+
+    test('are all merged into the output file by default', () {
+      add('lib/home_en.arb', {'home': 'Home'});
+      add('lib/menu_fr.arb', {'menu': 'Menu'});
+
+      merge(mergePerLanguage: false);
+
+      expect(written(), ['language_en.arb']);
+      expect(read('language_en.arb'), containsPair('home', 'Home'));
+      expect(read('language_en.arb'), containsPair('menu', 'Menu'));
+    });
+
+    test('are merged per language', () {
+      add('lib/home/home_en.arb', {'home': 'Home'});
+      add('lib/home/home_fr.arb', {'home': 'Accueil'});
+      add('lib/theme/theme.arb', {'dark': 'Dark'});
+      add('lib/theme/theme_pt_BR.arb', {'dark': 'Escuro'});
+
+      merge();
+
+      expect(written(), [
+        'language_en.arb',
+        'language_fr.arb',
+        'language_pt_BR.arb',
+      ]);
+      final english = read('language_en.arb');
+      expect(english, containsPair('home', 'Home'));
+      expect(english, containsPair('dark', 'Dark'));
+      expect(english, contains('@home'));
+      expect(english, isNot(contains('@@locale')));
+      final french = read('language_fr.arb');
+      expect(french, containsPair('@@locale', 'fr'));
+      expect(french, containsPair('home', 'Accueil'));
+      expect(french, isNot(contains('@home')));
+      expect(read('language_pt_BR.arb'), containsPair('@@locale', 'pt_BR'));
+    });
+
+    test('leave languages without feature files untouched', () {
+      add('lib/home_en.arb', {'home': 'Home'});
+      add('out/language_de.arb', {'home': 'Start'});
+
+      merge();
+
+      expect(read('language_de.arb'), {'home': 'Start'});
+    });
+
+    test('need a language code on the output file to be split', () {
+      add('lib/home_en.arb', {'home': 'Home'});
+
+      expect(() => merge(outputFilename: 'app.arb'), throwsArgumentError);
+    });
   });
 }
 

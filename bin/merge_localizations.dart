@@ -21,10 +21,12 @@ void main() {
       config['output-directory'] ?? './localizations';
   final String outputFilename = config['output-filename'] ?? 'language_en.arb';
   final bool shouldAddContext = config['should-add-context'] ?? true;
+  final bool mergePerLanguage = config['merge-per-language'] ?? false;
   mergeLocalizations(
     inputDirectories: inputDirectories.cast<String>().toList(),
     outputDirectory: outputDirectory,
     outputFilename: outputFilename,
     shouldAddContext: shouldAddContext,
+    mergePerLanguage: mergePerLanguage,
   );
 }
